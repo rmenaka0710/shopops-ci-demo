@@ -1,0 +1,12 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const app = express();
+app.use(express.json());
+const Product = mongoose.model('Product', new mongoose.Schema({name:{type:String,required:true,trim:true},price:{type:Number,required:true,min:0}}, {timestamps:true}));
+app.get('/', (_,res)=>res.json({message:'ShopOps API is running'}));
+app.get('/health', (_,res)=>res.status(mongoose.connection.readyState===1?200:503).json({database:mongoose.connection.readyState===1?'connected':'unavailable'}));
+app.get('/api/products', async (_,res)=>{try{res.json(await Product.find().sort({createdAt:-1}));}catch(e){res.status(500).json({error:'Could not load products'});}});
+app.post('/api/products', async (req,res)=>{try{res.status(201).json(await Product.create({name:req.body.name,price:req.body.price}));}catch(e){res.status(400).json({error:e.message});}});
+app.delete('/api/products/:id', async (req,res)=>{try{const p=await Product.findByIdAndDelete(req.params.id);res.status(p?204:404).end();}catch(e){res.status(400).json({error:'Invalid product ID'});}});
+mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/shopops',{serverSelectionTimeoutMS:5000}).then(()=>{console.log('MongoDB connected');
+app.listen(3000,'0.0.0.0',()=>console.log('API running on port 3000'));}).catch(e=>{console.error(e);process.exit(1);});
